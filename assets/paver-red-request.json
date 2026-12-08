@@ -1,0 +1,10 @@
+{
+  "requests": [
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a garden patio paved with red clay bricks laid in a herringbone pattern, viewed straight down from directly above in an orthographic top-down projection. Warm terracotta red bricks with softly rounded edges, fine granular clay surface, narrow dark mortar joints between the bricks, subtle tone variation from brick to brick with a few slightly darker and a few slightly lighter bricks. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_paver_red"
+    }
+  ]
+}

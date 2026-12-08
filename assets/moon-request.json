@@ -1,0 +1,10 @@
+{
+  "requests": [
+    {
+      "prompt": "A full moon seen from Earth, centered in a square frame, the round lunar disc filling almost the whole frame with a thin margin of pure black background on every side. Sharp, finely detailed lunar surface with dark maria, bright highlands and craters, evenly lit in natural grey-white tones. The frame contains only the moon on black.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "moon-texture"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "sprout-strike",
+  "version": "1.0.0",
+  "description": "植物大战僵尸：花园战争（非官方同人复刻）—— 植物 vs 僵尸 3D 团队射击游戏（three.js）",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev && node serve.mjs",
+    "start": "node build.mjs && node serve.mjs",
+    "test": "node --import ./tests/assets.mjs tests/unit.mjs && node build.mjs && node tests/smoke.mjs && node tests/ui.mjs && node tests/classes.mjs && node tests/pick.mjs && node --import ./tests/assets.mjs tests/intro.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^25.19.0"
+  }
+}

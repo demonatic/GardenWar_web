@@ -1,0 +1,12 @@
+# 依赖与构建产物
+node_modules
+dist/
+# 部署用的源码快照（由 src / tests / README 同步生成）
+deploy-src/
+# 测试输出与临时脚本
+tests/out/
+# 评审用截图（生成物）
+screenshots/
+# git worktree
+.worktrees/
+.DS_Store

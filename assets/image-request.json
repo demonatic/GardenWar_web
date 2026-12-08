@@ -1,0 +1,52 @@
+{
+  "requests": [
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a lush, freshly mowed garden lawn, viewed straight down from directly above in an orthographic top-down projection. Dense short green grass blades with crisp individual blade detail, gentle natural variation between lighter and darker green patches, a few tiny clover leaves and sparse small white daisies. Bright, vivid, saturated greens. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_grass"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a garden patio paved with rectangular stone pavers laid in a running bond pattern, viewed straight down from directly above in an orthographic top-down projection. Warm light-grey and sandy-beige pavers with softly rounded edges, fine granular stone surface, narrow darker mortar joints between the stones, subtle tone variation from stone to stone. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_paver"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a suburban asphalt road surface, viewed straight down from directly above in an orthographic top-down projection. Medium-dark grey asphalt with fine aggregate grain, tiny lighter stone speckles, a few hairline cracks and faint worn patches. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_asphalt"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of warm honey-brown wooden planks laid side by side, viewed straight down from directly above in an orthographic top-down projection. Six to eight parallel planks of equal width with visible wood grain, small knots, subtle tone variation between planks and thin dark gaps between them. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_wood"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of terracotta red clay roof tiles in neat overlapping rows, viewed straight down from directly above in an orthographic top-down projection. Rounded barrel tiles with warm red-orange color, gentle weathering and subtle tone variation from tile to tile, thin shadowed gaps between rows. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_roof"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a dense trimmed hedge of small glossy green leaves, viewed straight down from directly above in an orthographic top-down projection. Tightly packed overlapping leaves in rich mid and dark greens with lighter fresh-growth tips, deep shadowed gaps between leaf clusters. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_hedge"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a whitewashed brick wall, viewed straight on in a flat orthographic front view. Neat running bond brickwork with slightly uneven white paint over pale cream bricks, faint brick outlines and thin mortar lines, subtle surface roughness. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_brick"
+    },
+    {
+      "prompt": "Seamless tileable PBR albedo texture of a garden patio paved with red clay bricks laid in a herringbone pattern, viewed straight down from directly above in an orthographic top-down projection. Warm terracotta red bricks with softly rounded edges, fine granular clay surface, narrow dark mortar joints between the bricks, subtle tone variation from brick to brick with a few slightly darker and a few slightly lighter bricks. Perfectly even, flat, diffuse lighting across the entire square image with no shadows, no vignette and no perspective. Clean stylized-realistic game-art look. The left and right edges match each other and the top and bottom edges match each other so the image repeats seamlessly.",
+      "aspect_ratio": "1:1",
+      "area": "1K",
+      "output_file": "tex_paver_red"
+    }
+  ]
+}

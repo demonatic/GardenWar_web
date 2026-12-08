@@ -1,0 +1,12 @@
+{
+  "requests": [
+    {
+      "prompt": "A full-frame view of a clear daytime sky that fills the entire image from edge to edge: deep azure blue with fluffy white cumulus clouds scattered evenly across the frame, bright sunlit cloud tops with soft pale grey-blue shading underneath, viewed from the ground looking straight up. The picture contains only sky and clouds, with the sun outside the frame and even, consistent midday lighting across the whole image. Crisp cloud edges, natural photographic detail, high resolution.",
+      "aspect_ratio": "1:1",
+      "area": "2K",
+      "output_format": "jpeg",
+      "n": 1,
+      "output_file": "tex_sky"
+    }
+  ]
+}

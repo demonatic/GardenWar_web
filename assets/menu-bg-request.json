@@ -1,0 +1,16 @@
+{
+  "requests": [
+    {
+      "prompt": "Use Picture 1 (图1) as reference for the characters, the garden setting and the art style. Create a new key-art illustration for the game's main menu rather than a copy of this camera angle.\n\nA wide cinematic 16:9 hero shot of a sunny backyard garden battlefield. On the left, a squad of cartoon plant heroes charges toward the right: a round-headed green pea shooter with leafy arms, a tall green cactus with a small flower, a smiling sunflower, and a round orange citrus character with a leaf. On the right, a squad of cartoon zombies marches toward the left: one in a red football helmet and jersey, one in a black pirate hat, one in a yellow hard hat. Between them a red brick garden path leads to a white stone fountain, with a glass greenhouse, trimmed hedges, a white picket fence and round trees behind. Bright blue sky with fluffy clouds, warm sunlight, green peas and sparks flying through the air, energetic action poses, colorful stylized 3D game art with soft shading and rich detail. The upper third of the frame is mostly open sky and the middle of the frame stays uncrowded so the game title and menu panels can sit on top. The picture contains no text, no logo and no interface elements.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-01%2F6f8e9ecc-f4ac-4c04-a876-f25c3093acbb.png?x-oss-credential=LTAI5tKjcNxbSxktvpFqdYgH%2F20261201%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261201T082425Z&x-oss-expires=3600&x-oss-signature=1c3745c2ca856688bc10dc50ff4c6c86c813c9961132523532ad601dc45e3dbd&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/png"
+        }
+      ],
+      "aspect_ratio": "16:9",
+      "area": "2K",
+      "output_file": "menu_bg"
+    }
+  ]
+}

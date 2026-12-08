@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>植物大战僵尸：花园战争</title>
+<style>
+:root{--g:#6fdc4a;--z:#b58cff;--o:#ffb020;--r:#ff4a4a;--ink:#0c130e;--panel:rgba(12,19,14,.84);--line:rgba(255,255,255,.12);--glass-bg:linear-gradient(180deg,rgba(48,64,52,.44),rgba(16,26,20,.50));--glass-edge:rgba(255,255,255,.36);--glass-sh:0 10px 28px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.42)}
+/*__MENU_BG__*/
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c130e;color:#f2f5ee;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Hiragino Sans GB",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+b.plants,.plants b{color:var(--g)}b.zombies,.zombies b{color:var(--z)}
+b.env{color:#c9c9c9}
+
+/* ================= HUD ================= */
+#hud{position:fixed;inset:0;pointer-events:none;overflow:hidden;transition:opacity .45s}
+#hud.intro{opacity:0}
+#fxlayer{position:absolute;inset:0}
+.floater{position:absolute;left:0;top:0;display:none;font-weight:900;font-size:20px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 6px rgba(0,0,0,.5);white-space:nowrap;will-change:transform}
+.floater.head{color:#ffe14a;font-size:26px}.floater.boom{color:#ff9a3c;font-size:23px}.floater.shield{color:#aeb6bf;font-size:19px}
+#vignette,#lowhp,#blind,#scope{position:absolute;inset:0;opacity:0}
+#vignette{background:radial-gradient(ellipse at center,transparent 45%,rgba(255,30,20,.6) 100%)}
+#lowhp{background:radial-gradient(ellipse at center,transparent 50%,rgba(200,0,0,.55) 100%)}
+#blind{background:#f4f1e6}
+#scope{background:radial-gradient(circle at center,transparent 0,transparent 33vh,rgba(0,0,0,.94) 33.4vh);transition:opacity .08s}
+#scope:before,#scope:after{content:"";position:absolute;background:rgba(0,0,0,.85)}
+#scope:before{left:50%;top:calc(50% - 33vh);width:1px;height:66vh}
+#scope:after{top:50%;left:calc(50% - 33vh);height:1px;width:66vh}
+#dmgdir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+#dmgdir:before{content:"";position:absolute;left:-46px;top:-150px;width:92px;height:34px;background:linear-gradient(to bottom,rgba(255,70,50,.95),rgba(255,70,50,0));clip-path:polygon(0 100%,50% 0,100% 100%)}
+#crosshair{position:absolute;left:50%;top:50%;width:0;height:0;--gap:8px;--mc:4px;--mcf:1;--cdc:24px}
+/* 步行时：四根线 + 中心点 */
+#crosshair .t,#crosshair .b,#crosshair .l,#crosshair .r,#crosshair .dot{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#crosshair .t{left:-1px;top:calc(-1 * var(--gap) - 9px);width:2px;height:9px}
+#crosshair .b{left:-1px;top:var(--gap);width:2px;height:9px}
+#crosshair .l{top:-1px;left:calc(-1 * var(--gap) - 9px);width:9px;height:2px}
+#crosshair .r{top:-1px;left:var(--gap);width:9px;height:2px}
+/* 骑上机甲时（.mech）：准星是一个白色的圆（类名用 circ：菜单的模式卡片已经占了 .mc），外径由 hud.js 逐帧写进 --mc：待机时 4 像素，2 像素的边框正好把它填满，看起来就是一个实心小白点；吐息蓄力、喷射时从白点扩张成圆圈，吐息结束后缩回白点，两边都带渐变。
+   圆里面的填充（--mcf，1 = 实心白，0 = 镂空）也由 hud.js 按外径写：6 像素以内填满白色（外径 5、6 像素时边框中间会露出 1、2 像素的洞，不填的话洞里只剩深色内描边，看起来像个小黑点），12 像素起完全镂空；内描边跟着填充一起淡出 */
+#crosshair .circ{display:none;position:absolute;left:calc(var(--mc) / -2);top:calc(var(--mc) / -2);width:var(--mc);height:var(--mc);border:2px solid #fff;border-radius:50%;background:rgba(255,255,255,var(--mcf,1));box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,calc(.55 * (1 - var(--mcf,1))))}
+#crosshair.mech .circ{display:block}
+/* 吐息喷满后的冷却期间（.cooling）：白点外面出现一个红圈（.cdring），上面叠一圈白色的弧（.cdw），从 12 点方向顺时针一点点盖满（--cd 是已冷却的比例 0~1，hud.js 逐帧写入）；盖满时冷却结束，圈淡出 */
+#crosshair .cdring,#crosshair .cdw{position:absolute;left:calc(var(--cdc) / -2);top:calc(var(--cdc) / -2);width:var(--cdc);height:var(--cdc);border:2px solid;border-radius:50%;opacity:0;transition:opacity .2s}
+#crosshair .cdring{border-color:#ff4a4a;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55)}
+#crosshair .cdw{border-color:#fff;-webkit-mask:conic-gradient(#000 calc(var(--cd,0) * 1turn),transparent 0);mask:conic-gradient(#000 calc(var(--cd,0) * 1turn),transparent 0)}
+#crosshair.mech.cooling .cdring,#crosshair.mech.cooling .cdw{opacity:1}
+#crosshair .dot{left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%}
+#crosshair.enemy .t,#crosshair.enemy .b,#crosshair.enemy .l,#crosshair.enemy .r,#crosshair.enemy .dot{background:#ff5a4a}
+/* 仙人掌开镜与换弹时收起四根线，只留中心点（换弹进度环见下面的 #xring） */
+#crosshair.thin .t,#crosshair.thin .b,#crosshair.thin .l,#crosshair.thin .r{display:none}
+#crosshair.rl .t,#crosshair.rl .b,#crosshair.rl .l,#crosshair.rl .r{display:none}
+/* 骑上机甲时收起四根线与中心点（只留准星的白点 / 圆圈） */
+#crosshair.mech .t,#crosshair.mech .b,#crosshair.mech .l,#crosshair.mech .r,#crosshair.mech .dot{display:none}
+/* 准星提示：换弹进度环（从 12 点方向顺时针走）+ 准星下方的文字。进度环整体缩到 50%（外径 51.5 → 25.75 px），中心点与「换弹中」文字不缩 */
+#xring{position:absolute;left:-30px;top:-30px;width:60px;height:60px;transform:rotate(-90deg) scale(.5);opacity:0;transition:opacity .1s}
+#xring.on{opacity:1}
+#xring circle{fill:none;stroke-width:3.5}
+#xring .bg{stroke:rgba(0,0,0,.5)}
+#xring .fg{stroke:var(--o)}
+#xhint{position:absolute;left:0;top:40px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:800;letter-spacing:1px;padding:3px 12px;border-radius:99px;background:var(--panel);opacity:0;transition:opacity .1s}
+#xhint.on{opacity:1}
+#hitmarker{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+#hitmarker.on{opacity:1}
+#hitmarker i{position:absolute;width:11px;height:2.5px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5);transform-origin:0 50%}
+#hitmarker i:nth-child(1){transform:rotate(45deg) translate(7px,0)}
+#hitmarker i:nth-child(2){transform:rotate(135deg) translate(7px,0)}
+#hitmarker i:nth-child(3){transform:rotate(225deg) translate(7px,0)}
+#hitmarker i:nth-child(4){transform:rotate(315deg) translate(7px,0)}
+#hitmarker.head i{background:#ffe14a}
+#hitmarker.kill i{background:#ff4a3a;width:15px;height:3px}
+
+#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:2px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+#top .team{display:flex;align-items:center;gap:10px;padding:6px 14px;background:var(--panel);min-width:178px}
+#top .tlogo{flex:none;width:62px;height:36px;border-radius:8px;object-fit:cover;display:block}
+#top .team.plants .tlogo{margin-right:auto}#top .team.zombies .tlogo{margin-left:auto} /* 队徽贴在面板的外侧端 */
+#top .team.plants{border-radius:12px 0 0 12px;justify-content:flex-end;border-bottom:3px solid var(--g)}
+#top .team.zombies{border-radius:0 12px 12px 0;border-bottom:3px solid var(--z)}
+#top .tname{font-size:14px;font-weight:700;opacity:.85}
+#top .tscore{font-size:30px;font-weight:900;line-height:1;opacity:.75}
+#top .team.lead .tscore{opacity:1;transform:scale(1.12)}
+#top .team.plants .tscore{color:var(--g)}#top .team.zombies .tscore{color:var(--z)}
+#top .mid{background:var(--panel);padding:4px 16px;text-align:center;min-width:104px}
+#timer{font-size:24px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+#modeName{font-size:11px;opacity:.7;letter-spacing:1px}
+#objinfo{position:absolute;top:74px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;padding:3px 12px;border-radius:99px;background:var(--panel);white-space:nowrap}
+#capbar{position:absolute;top:104px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.cap{position:relative;width:40px;height:40px;border-radius:10px;background:var(--panel);border:2px solid rgba(255,255,255,.5);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cap b{position:relative;z-index:1;font-size:19px}
+.cap i{position:absolute;left:0;right:0;bottom:0;background:var(--g);opacity:.75}
+.cap.zombies i{background:var(--z)}.cap.none i{background:#fff;opacity:.35}
+.cap.plants{border-color:var(--g)}.cap.zombies{border-color:var(--z)}
+.cap.hot{animation:pulse .7s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+#treebar,#bossbar{position:absolute;left:50%;transform:translateX(-50%);width:min(520px,56vw);height:16px;border-radius:99px;background:rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.35);overflow:hidden}
+#treebar{top:100px}
+#treefill,#bossfill{height:100%;width:100%;border-radius:99px;transition:width .15s}
+#treefill{background:linear-gradient(90deg,#3fae2c,#b9ff7a)}
+#treefill.low{background:linear-gradient(90deg,#c22,#ff7a5a)}
+#treebar:after{content:"生命之树";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;text-shadow:0 1px 2px #000}
+#bossbar{top:128px;height:22px;border-color:var(--o)}
+#bossfill{background:linear-gradient(90deg,#c0392b,#ffb020)}
+#bossname{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;text-shadow:0 1px 2px #000}
+
+#killfeed{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+/* 「设备」外框（与小地图同一套做法）：深色边框 + 顶边高光 + 投影；::before 是屏幕——圆角、一圈暗缝、淡淡的玻璃反光，内容浮在它上面。
+   边框宽度各元素不同（下面的 inset 与圆角跟着改），内容自己的内边距要算在边框之外。 */
+.kf,.kp,.sbdev,.stats{position:relative;isolation:isolate;background:linear-gradient(180deg,rgba(22,34,24,.9),rgba(9,14,10,.9));border:1px solid rgba(255,255,255,.2);box-shadow:0 8px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+.kf::before,.kp::before,.sbdev::before,.stats::before{content:"";position:absolute;z-index:-1;background:linear-gradient(115deg,rgba(255,255,255,.08),rgba(255,255,255,0) 42%),linear-gradient(180deg,rgba(38,54,43,.92),rgba(16,24,19,.92));box-shadow:0 0 0 1px rgba(0,0,0,.65)}
+.kf{display:flex;gap:6px;align-items:center;padding:6px 10px 6px 6px;border-radius:15px;font-size:13px;font-weight:700;box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16);animation:slide .2s}
+.kf::before{inset:3px;border-radius:12px}
+/* 角色头像：圆形小图，外圈是阵营色（击杀播报、击杀提示、计分板共用） */
+.fp{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.1);box-shadow:0 0 0 2px var(--g);font-size:14px;line-height:1;vertical-align:middle}
+.fp.zombies{box-shadow:0 0 0 2px var(--z)}
+.fp.env{box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.fp img{display:block;width:100%;height:100%;object-fit:cover}
+.kf .how{font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+.kf .how img{display:block;width:20px;height:20px;border-radius:6px}
+@keyframes slide{from{transform:translateX(30px);opacity:0}}
+#minimap{position:absolute;left:12px;top:12px;padding:5px;border-radius:13px;background:linear-gradient(180deg,rgba(22,34,24,.9),rgba(9,14,10,.9));border:1px solid rgba(255,255,255,.2);box-shadow:0 8px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+#mm{display:block;width:184px;height:136px;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.65)}
+
+#announce{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.9);text-align:center;opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap}
+#announce.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#annMain{font-size:40px;font-weight:900;letter-spacing:2px;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.6)}
+#annSub{font-size:16px;font-weight:700;opacity:.9;margin-top:4px;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+#announce.good #annMain{color:var(--g)}#announce.bad #annMain{color:#ff6a5a}
+#announce.small #annMain{font-size:26px;letter-spacing:1px}#announce.small #annSub{display:none}
+
+#killpop{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.kp{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:20px;animation:popin .22s cubic-bezier(.2,1.5,.4,1)}
+.kp::before{inset:4px;border-radius:16px}
+/* 击杀图标：圆角徽章里放击杀方式（爆头、爆炸、技能……） */
+.kp .ic{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.26),rgba(255,255,255,.06));box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 2px 6px rgba(0,0,0,.35)}
+.kp .ic img{display:block;width:100%;height:100%;object-fit:cover;border-radius:12px}
+.kp .tx{display:flex;flex-direction:column;line-height:1.2}
+.kp .tx b{font-size:17px;font-weight:900;letter-spacing:1px}
+.kp .tx i{font-style:normal;font-size:12px;font-weight:700;opacity:.88;display:flex;align-items:center;gap:5px;margin-top:2px}
+.kp .tx .fp{width:18px;height:18px;font-size:11px;box-shadow:0 0 0 1.5px var(--g)}
+.kp .tx .fp.zombies{box-shadow:0 0 0 1.5px var(--z)}
+.kp .pt{font-size:20px;font-weight:900;color:var(--g);margin-left:2px;font-variant-numeric:tabular-nums}
+.kp.head .tx b{color:#ffe14a}
+@keyframes popin{from{opacity:0;transform:translateY(16px) scale(.8)}to{opacity:1;transform:none}}
+
+/* 底部三块面板（生命 / 技能 / 弹药）的毛玻璃：底色只留一层很淡的深色（白字才看得清），后面的场景被模糊并提一点饱和度；
+   外沿一圈亮边、顶边一道高光、下面一层柔和的投影。浏览器不支持 backdrop-filter 时就只剩这层淡底色 */
+#vitals,#weapon,#wing,.ab{background:var(--glass-bg);border:1px solid var(--glass-edge);box-shadow:var(--glass-sh);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#vitals{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;gap:11px;padding:7px 14px 7px 8px;border-radius:20px}
+#clsIcon{flex:none;width:48px;height:48px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);border-radius:12px;font-size:28px;line-height:1;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 3px 8px rgba(0,0,0,.35)}
+#clsIcon img{display:block;width:100%;height:100%;object-fit:cover}
+#clsName{font-size:12px;font-weight:800;line-height:15px;margin-bottom:4px;white-space:nowrap;letter-spacing:.3px}
+/* 名字下面两行，每行是「图标 → 条 → 数字」：两根条一样粗，两个数字右端对齐。
+   图标是透明底的像素风图：最近邻采样、边缘保持锐利，放在 16 像素的框里居中显示（盾牌每格约 2 个屏幕像素，爱心的格子更细） */
+.vrow{display:flex;align-items:center;gap:7px}
+.vrow+.vrow{margin-top:4px}
+.vico{position:relative;flex:none;width:16px;height:16px}
+.vico img{position:absolute;left:50%;top:50%;width:22.6px;height:22.6px;transform:translate(-50%,-50%);display:block;image-rendering:pixelated}
+/* 盾牌和爱心一样宽（7 格）、8 格高：原图的格子横宽竖窄，宽高分开设才都是每格 2 个屏幕像素。
+   原图右沿那列只有 60% 不透明，1 倍屏会把它采成一整列，变成盾牌右侧一条浅色软边；往右挪 0.08 像素，采样点落在它外面，1 倍屏才干净。
+   爱心往左挪 0.2 像素：2 倍屏上它的右沿从 29 列变成 28 列，和盾牌正好一样宽（不挪的话，盾牌要么在 2 倍屏比爱心短 1 个设备像素，要么在 1 倍屏露出那条软边）。 */
+#hpShield{width:17.2px;height:18px;transform:translate(calc(-50% + .08px),-50%)}
+#hpHeart{transform:translate(calc(-50% - .2px),-50%)}
+/* 两根条：凹进去的深色轨道；填充带一道顶光、底部压暗、条尾一小段亮边，外沿一圈同色柔光 */
+.hpbar,.shbar{position:relative;flex:none;width:120px;height:10px;border-radius:99px;background:linear-gradient(180deg,rgba(0,0,0,.68),rgba(0,0,0,.42));box-shadow:inset 0 1px 2px rgba(0,0,0,.7),inset 0 -1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(255,255,255,.14)}
+#hpghost,#hpfill,#shfill{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+#hpghost{background:#fff;opacity:.6}
+#hpfill,#shfill{overflow:hidden}
+#hpfill::after,#shfill::after{content:'';position:absolute;right:0;top:0;bottom:0;width:14px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.3))}
+#hpfill{background:linear-gradient(180deg,rgba(255,255,255,.5) 0,rgba(255,255,255,.18) 44%,rgba(255,255,255,0) 46%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%),linear-gradient(90deg,#2c9625,#5fcf3d 62%,#b0f772);filter:drop-shadow(0 0 3px rgba(96,220,72,.55))}
+#hpfill.low{background:linear-gradient(180deg,rgba(255,255,255,.5) 0,rgba(255,255,255,.18) 44%,rgba(255,255,255,0) 46%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%),linear-gradient(90deg,#b81f1f,#f2553a 62%,#ffa27a);filter:drop-shadow(0 0 3px rgba(255,96,64,.55))}
+#shfill{background:linear-gradient(180deg,rgba(255,255,255,.5) 0,rgba(255,255,255,.18) 44%,rgba(255,255,255,0) 46%,rgba(0,0,0,0) 62%,rgba(0,0,0,.22) 100%),linear-gradient(90deg,#1f78dc,#49aaf4 62%,#a8e4ff);filter:drop-shadow(0 0 3px rgba(70,170,255,.55))}
+#hpv,#shv{font-size:17px;font-weight:800;line-height:16px;width:32px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hpv.low{color:#ff6a5a}
+#status{position:absolute;left:16px;bottom:92px;display:flex;gap:6px;flex-wrap:wrap;max-width:420px}
+#status span{background:var(--panel);border:1px solid var(--line);padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700}
+#status span img{width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:2px}
+#weapon{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:12px;padding:9px 18px 9px 9px;border-radius:20px}
+#wicon{flex:none;width:52px;height:52px;border-radius:11px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.3)}
+#weapon .wt{min-width:112px;text-align:right}
+#wname{font-size:13px;font-weight:800;opacity:.92}
+#ammo{font-variant-numeric:tabular-nums;line-height:1}
+#ammoNow{font-size:40px;font-weight:900}
+#ammoNow.low{color:#ff6a5a}
+#ammoMax{font-size:17px;opacity:.72;margin-left:2px}
+#reloadbar{height:5px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-top:4px;opacity:0}
+#reloadbar i{display:block;height:100%;background:var(--o);width:0}
+#abilities{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px}
+.ab{position:relative;width:66px;height:66px;border-radius:18px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ab .ico{font-size:30px;line-height:1;filter:grayscale(.9) brightness(.7)}
+.ab.ready .ico{filter:none}
+.ab.ready{border-color:#fff;box-shadow:0 0 14px rgba(255,255,255,.28),var(--glass-sh)}
+.ab .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.5)}
+.ab .cdt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;text-shadow:0 1px 3px #000}
+.ab .key{position:absolute;left:5px;top:3px;font-size:11px;font-weight:900;opacity:.92}
+.ab .nm{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:10px;font-weight:700;opacity:.9;white-space:nowrap}
+/* 图片图标（机甲的武器与技能）：铺满整个格子，键位与技能名压在图上——键位垫一块深色底、名字下面压一条渐变，浅色图上也看得清 */
+.ab .ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ab.pic .ico{position:absolute;inset:0}
+.ab.pic .key{left:4px;top:4px;padding:0 5px;border-radius:6px;background:rgba(8,14,9,.6);line-height:16px}
+.ab.pic .nm{bottom:0;padding:8px 0 3px;background:linear-gradient(180deg,rgba(8,14,9,0),rgba(8,14,9,.7))}
+/* 冷却读秒压在浅色图上：字影加重一圈 */
+.ab.pic .cdt{text-shadow:0 0 4px #000,0 1px 3px #000}
+/* 大招格子：和技能格子之间多留 24px，给充满时的光晕让位（光晕外沿半径 56px，不碰到 E 格子） */
+.ab.ult{position:relative;z-index:1;width:78px;height:78px;border-radius:50%;margin-left:24px}
+/* 大招格子是圆的：左上角会被圆形边框裁掉，键位标签改放顶部居中 */
+.ab.ult .key{left:0;right:0;top:6px;text-align:center}
+/* 充满时白环加粗到 6.8px：技能名往上让 3px，不贴着环 */
+.ab.ult .nm{bottom:6px}
+/* 大招充满：亮白环（参考图里环厚约为半径的 17%，这里 6.8px = 1px 边框 + 5.8px 内阴影）+ 白色图标；光晕见下面的 .halo */
+.ab.ult.ready{border-color:#fff;box-shadow:inset 0 0 0 5.8px #fff}
+.ab.ult.ready .ico{filter:brightness(0) invert(1)}
+/* 大招格里的图片图标：充满时不做反白（上面那条规则会把整张图刷成一块白）；键位改成顶部居中的一小块深色底 */
+.ab.ult.pic.ready .ico{filter:none}
+.ab.ult.pic .key{left:50%;right:auto;top:9px;transform:translateX(-50%);padding:0 7px}
+.ab.ult.pic .nm{bottom:0;padding:10px 0 7px}
+/* 大招光晕：单独一层，以大招格子为圆心（技能格子 overflow:hidden 会裁掉伸出去的部分）。
+   颜色按参考图量出来的径向剖面逐圈复刻（参考图白环外沿 28.6px → 这里的 39px，放大 1.364 倍）：
+   环外暗蓝带 → 亮青色环 → 宝蓝半透明光晕 → 最外圈半透明细环。
+   39px 以外的半径整体压缩到原来的 17/43，外沿 56px（原来 82px）：技能栏离屏幕底边只有 18px，
+   圆心离屏幕底边 57px，原来 82px 的光晕下半截会被屏幕切掉 25px */
+.halo{position:absolute;right:-17px;bottom:-17px;width:112px;height:112px;border-radius:50%;pointer-events:none;display:none}
+.halo.ready{display:block;animation:glow .8s infinite alternate;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 38.8px,rgb(190,212,240) 39.1px,rgb(147,170,214) 39.8px,rgb(125,148,202) 40.3px,rgb(111,141,199) 40.8px,rgb(109,155,210) 41.4px,rgb(119,188,234) 41.9px,rgb(130,218,252) 42.4px,rgb(133,226,255) 43px,rgb(131,215,254) 43.5px,rgb(130,195,252) 44.1px,rgb(130,175,248) 44.6px,rgb(128,157,244) 45.1px,rgb(125,143,239) 45.7px,rgb(123,134,233) 46.2px,rgba(122,130,255,.79) 46.7px,rgba(122,130,255,.75) 47.3px,rgba(122,130,255,.67) 47.9px,rgba(122,130,255,.6) 48.4px,rgba(122,130,255,.53) 48.9px,rgba(122,130,255,.46) 49.5px,rgba(122,130,255,.39) 50px,rgba(122,130,255,.33) 50.5px,rgba(122,130,255,.24) 51.4px,rgba(255,255,255,.25) 51.7px,rgba(255,255,255,.25) 52.6px,rgba(122,130,255,.19) 52.9px,rgba(122,130,255,.1) 53.8px,rgba(122,130,255,.04) 54.9px,transparent 56px)}
+@keyframes glow{from{opacity:.82}to{opacity:1}}
+/* 飞翼之力：骑在机甲上时才显示的能量条，悬在技能栏上方 */
+#wing{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:14px;font-size:13px;font-weight:800;white-space:nowrap}
+#wing .bar{width:210px;height:9px;border-radius:5px;background:rgba(0,0,0,.5);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+#wingfill{display:block;height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#2fb8ff,#9ff2ff);box-shadow:0 0 8px rgba(80,210,255,.9)}
+
+/* 选人界面：只在阵亡时出现（阵亡后按 H 释放鼠标才能点选）。底色压得很淡，游戏画面从卡片后面透出来 */
+/* 上下位置按面板顶部钉住（大致居中）：悬停展开详情、读秒结束出现加入提示时面板只会往下长，职业卡片不会在鼠标底下跳走 */
+#pick{position:absolute;left:50%;top:max(10px,calc(50% - 150px));transform:translateX(-50%);text-align:center;background:rgba(12,19,14,.4);padding:16px 30px 12px;border-radius:18px;border:1px solid rgba(255,255,255,.16);pointer-events:auto;width:560px;max-width:92vw}
+#pickTitle{font-size:24px;font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+#pickSub{font-size:15px;opacity:.92;margin-top:6px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+/* 读秒结束后的加入提示：空格键帽 + 自动加入倒计时 */
+#pickJoin{display:none;margin-top:10px;font-size:19px;font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.85)}
+#pick.join #pickJoin{display:block}
+#pick.join #pickSub{display:none}
+#pickJoin .key{display:inline-block;margin-right:8px;padding:1px 12px 2px;border-radius:8px;background:rgba(255,255,255,.92);color:#0c130e;font-size:15px;text-shadow:none;box-shadow:0 3px 0 rgba(0,0,0,.45);animation:joinkey .9s ease-in-out infinite alternate}
+#pickJoin small{display:block;margin-top:7px;font-size:13px;font-weight:700;opacity:.92}
+@keyframes joinkey{to{transform:translateY(-2px);box-shadow:0 5px 0 rgba(0,0,0,.45),0 0 16px rgba(255,255,255,.65)}}
+#pickList{display:flex;gap:10px;justify-content:center;margin-top:14px}
+.pk{position:relative;width:78px;padding:8px 0 6px;border-radius:12px;background:rgba(255,255,255,.1);border:2px solid transparent;text-align:center;cursor:pointer;transition:background .12s,transform .12s}
+.pk:hover{background:rgba(255,255,255,.22);transform:translateY(-2px)}
+.pk.cur{border-color:#fff;background:rgba(255,255,255,.24)}
+.pk i{position:absolute;left:6px;top:3px;font-style:normal;font-size:11px;font-weight:900;opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.pk span{display:block;font-size:26px;line-height:1.2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.pk span img{display:block;width:30px;height:30px;margin:0 auto;border-radius:50%;object-fit:cover}
+.pk b{font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.pk em{display:block;font-style:normal;font-size:10.5px;opacity:.85;margin-top:1px;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+#pickDetail{display:none;margin:12px 0 0;padding:10px 14px;border-radius:12px;background:rgba(8,12,9,.45);text-align:left}
+#pick.detail #pickDetail{display:block}
+#pickDetail h3{margin:0 0 3px;font-size:16px}
+#pickDetail h3 small{font-size:11.5px;opacity:.75;font-weight:700;margin-left:8px}
+#pickDetail p{margin:0 0 6px;font-size:12.5px;line-height:1.45;opacity:.92}
+#pickDetail .bars{margin-bottom:6px}
+#pickDetail .sk{font-size:12px;line-height:1.4}
+#pick .tip{font-size:11px;opacity:.8;margin-top:9px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#dmgrecap{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:292px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px 12px}
+#dmgrecap .dr-h{font-size:12px;font-weight:800;opacity:.88}
+#dmgrecap .dr-h b{font-size:20px;font-weight:900;color:#ff6a5a;margin:0 4px}
+#dmgrecap .dr-lt{font-size:12px;font-weight:800;opacity:.88}
+#dmgrecap .dr-ls{display:flex;gap:6px;margin-top:7px}
+#dmgrecap .dr-ls>div{flex:1;text-align:center;padding:6px 0 5px;border-radius:10px;background:rgba(255,255,255,.07);font-size:11px;font-weight:700;opacity:.9;line-height:1.25}
+#dmgrecap .dr-ls b{display:block;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}
+#dmgrecap .dr-ls+.dr-h{margin-top:12px}
+.dr{margin-top:9px}
+.dr-t{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800}
+.dr-t span{font-size:15px;line-height:1}
+.dr-t span img{display:block;width:18px;height:18px;border-radius:50%;object-fit:cover}
+.dr-t em{margin-left:auto;font-style:normal;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
+.dr-t em small{font-size:11px;font-weight:700;opacity:.65;margin-left:5px}
+.dr-s{font-size:11px;opacity:.78;margin:2px 0 4px 21px;line-height:1.35}
+.dr-b{height:5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.dr-b i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff4a4a,#ff9a5a)}
+#lockhint{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:var(--panel);padding:8px 18px;border-radius:99px;font-size:14px;font-weight:700;border:1px solid var(--line)}
+#netStat{position:absolute;left:14px;top:168px;font-size:12px;font-weight:700;letter-spacing:.3px;color:#f2f5ee;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8)}
+#netStat:empty{display:none}
+#scoreboard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+/* 计分板的外框（结算面板里复用的那一份也用它） */
+.sbdev{display:flex;gap:16px;padding:20px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16)}
+.sbdev::before{inset:6px;border-radius:18px}
+.sb{min-width:360px}
+.sb h3{margin:0 0 8px;font-size:18px}
+.sb.plants h3{color:var(--g)}.sb.zombies h3{color:var(--z)}
+.sb table{border-collapse:collapse;width:100%;font-size:14px}
+.sb th{font-size:11px;opacity:.78;font-weight:700;padding:3px 8px;text-align:right;white-space:nowrap}
+.sb th i{font-style:normal;font-size:13px;margin-right:3px;vertical-align:-1px}
+.sb th:nth-child(2),.sb td:nth-child(2){text-align:left}
+.sb td{padding:4px 8px;text-align:right;border-top:1px solid rgba(255,255,255,.07);font-variant-numeric:tabular-nums}
+.sb td.ic{width:36px;padding:3px 0 3px 6px}
+.sb td.ic .fp{width:28px;height:28px;font-size:16px}
+.sb tr.me td{background:rgba(255,255,255,.12);font-weight:800}
+.sb tr.dead td{opacity:.45}
+
+/* ================= 菜单 ================= */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:24px 32px 22px;overflow:auto;isolation:isolate}
+/* 背景图固定在视口上：缩放动画不会把菜单撑出滚动条 */
+#menuBg{position:fixed;inset:0;z-index:-2;background:var(--menu-bg) center/cover no-repeat;animation:kenburns 26s ease-in-out infinite alternate;will-change:transform}
+#menuScrim{position:absolute;inset:0;z-index:-1;background:radial-gradient(100% 85% at 6% 0%,rgba(6,12,8,.66) 0%,rgba(6,12,8,.2) 42%,transparent 72%),linear-gradient(180deg,rgba(6,12,8,.34) 0%,rgba(6,12,8,.03) 34%,rgba(6,12,8,.06) 62%,rgba(6,12,8,.46) 100%)}
+/* 选「夜晚」时把背景压成夜色：背景是固定的白天截图，这里只做调色，真正的夜晚地图在开局之后 */
+#menuBg{transition:filter .5s}
+#menuBg:after{content:"";position:absolute;inset:0;background:#2f55b8;mix-blend-mode:multiply;opacity:0;transition:opacity .5s}
+#menu.night #menuBg{filter:brightness(.46) saturate(.62)}
+#menu.night #menuBg:after{opacity:.5}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.07) translate(-1.2%,-1%)}}
+.mtitle{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap;width:100%;max-width:1720px;margin:0 auto}
+.logo{line-height:1}
+.logo-top{font-size:21px;font-weight:900;letter-spacing:9px;margin-bottom:7px;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 16px rgba(0,0,0,.55)}
+.logo-top .plants{color:#9bfc62}.logo-top .zombies{color:#cfaaff}.logo-top .vs{color:#fff;margin:0 5px}
+.logo-main{font-size:clamp(52px,7.4vh,76px);font-weight:900;letter-spacing:10px;background:linear-gradient(180deg,#fffbd6 0%,#e2ff8f 34%,#7fe04c 66%,#3fae2c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1px rgba(18,58,10,.4);filter:drop-shadow(0 4px 0 #1e4d12) drop-shadow(0 12px 22px rgba(0,0,0,.6))}
+.logo-sub{display:flex;align-items:center;gap:12px;margin-top:9px;font-size:15px;font-weight:900;letter-spacing:9px;color:#ffc23a;text-shadow:0 2px 0 rgba(0,0,0,.65)}
+.logo-sub i{flex:0 0 46px;height:2px;background:linear-gradient(90deg,transparent,#ffc23a)}
+.logo-sub i:last-child{background:linear-gradient(270deg,transparent,#ffc23a)}
+/* 右上角标签胶囊：两行——第一行是游戏简介，第二行是署名（白字） */
+.mtitle .tag{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 18px 8px;border-radius:99px;background:rgba(8,14,9,.34);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);font-size:13px;font-weight:700;letter-spacing:1px;line-height:1.3;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.mtitle .tag b{font-family:"Avenir Next","Helvetica Neue","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;font-size:14px;font-weight:800;letter-spacing:2.5px;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 10px rgba(0,0,0,.4)}
+/* 三栏：中间「选择职业」撑满整行，两侧按内容高度收缩，把背景画露出来 */
+.mgrid{flex:1;display:grid;grid-template-columns:clamp(236px,20vw,286px) minmax(0,1fr) clamp(226px,19vw,272px);gap:18px;min-height:0;max-height:760px;width:100%;max-width:1720px;margin:0 auto;align-items:start}
+.mgrid section{background:linear-gradient(180deg,rgba(16,28,19,.5),rgba(8,15,10,.58));border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;max-height:100%;overflow:auto;backdrop-filter:blur(7px) saturate(1.3);box-shadow:0 14px 34px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.2);text-shadow:0 1px 2px rgba(0,0,0,.55)}
+.mgrid section.csec{align-self:stretch}
+/* 左栏：模式面板下面直接接「开始战斗」（按钮原来在底栏最底下，离模式选择太远）。
+   .mcol 由 main.js 在启动时包住模式面板和按钮；中间和右边两栏仍由 .mgrid 直接撑满整行 */
+.mcol{display:flex;flex-direction:column;gap:18px;min-height:0;max-height:100%}
+#startBtn{flex:none;align-self:flex-start;justify-self:start;max-width:100%}
+.mgrid h2{margin:0;font-size:15px;font-weight:900;letter-spacing:4px;display:flex;align-items:center;gap:9px}
+.mgrid h2:before{content:"";width:5px;height:16px;border-radius:3px;background:linear-gradient(180deg,#b9ff7a,#4fbe2c);box-shadow:0 0 10px rgba(111,220,74,.8)}
+.mgrid section::-webkit-scrollbar,#classDetail::-webkit-scrollbar{width:6px}
+.mgrid section::-webkit-scrollbar-thumb,#classDetail::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:99px}
+/* 以下几条是全局规则：游戏内选人界面（#pickDetail）和暂停面板也在用，菜单里的同名样式在后面按 .opt / #classDetail 覆盖 */
+.bars{display:flex;gap:14px;margin-bottom:8px;font-size:11.5px}
+.bars{display:flex;gap:6px 14px;flex-wrap:wrap}
+.bars div{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.bars i{display:inline-flex;gap:2px}
+.bars i s{width:12px;height:7px;border-radius:2px;background:rgba(255,255,255,.18);text-decoration:none}
+.bars i s.on{background:var(--o)}
+.sk{display:grid;grid-template-columns:26px 1fr;gap:4px 8px;font-size:12.5px;line-height:1.45}
+.sk .k{font-size:17px;text-align:center}
+.sk .k img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+#pickDetail h3 img{width:20px;height:20px;border-radius:6px;vertical-align:-4px}
+.sk b{margin-right:6px}
+.sk span{opacity:.8}
+.opt{display:flex;flex-direction:column;gap:5px}
+.opt label{font-size:12px;opacity:.75}
+/* 按钮与滑块统一成「立体糖果」风格：亮绿渐变 + 底部一条深色边，按下去会下沉；菜单、暂停、结算面板共用 */
+.seg{display:flex;background:rgba(54,76,58,.44);border-radius:14px;padding:4px;gap:4px;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 2px 4px rgba(0,0,0,.28)}
+.seg button{flex:1;border:0;background:transparent;padding:7px 0;border-radius:10px;font-size:13.5px;font-weight:800;opacity:.86;text-shadow:0 1px 2px rgba(0,0,0,.4);transition:background .12s,opacity .12s,transform .08s,box-shadow .08s}
+.seg button:hover{opacity:1;background:rgba(255,255,255,.14)}
+.seg button.on{background:linear-gradient(180deg,#d0ff9c 0%,#8be856 50%,#5ccc36 100%);color:#0b1a07;opacity:1;text-shadow:0 1px 0 rgba(255,255,255,.4);box-shadow:0 3px 0 #2f7a1b,0 5px 10px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.6)}
+.seg button:active{transform:translateY(1px)}
+.seg button.on:active{transform:translateY(2px);box-shadow:0 1px 0 #2f7a1b,0 2px 4px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.6)}
+/* 滑块：凹槽轨道 + 左侧进度填充 + 豌豆形圆钮；--r 是当前值在取值范围里的比例（0~1），由 main.js 的 slider() 写入 */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;margin:0;background:transparent;cursor:pointer;--r:.5}
+input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:12px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(90deg,#4cc23a,#c0ff8c) 0 0/calc(11px + (100% - 22px)*var(--r)) 100% no-repeat,rgba(66,90,70,.56);box-shadow:inset 0 2px 3px rgba(0,0,0,.3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-5px;border-radius:50%;border:2px solid #2a761b;background:radial-gradient(circle at 36% 30%,#f6ffe4 0%,#b2f57a 30%,#5cc734 68%,#2f8f1c 100%);box-shadow:0 2px 0 #1f5a13,0 4px 8px rgba(0,0,0,.36)}
+input[type=range]:hover::-webkit-slider-thumb{filter:brightness(1.12)}
+input[type=range]::-moz-range-track{box-sizing:border-box;height:12px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:linear-gradient(90deg,#4cc23a,#c0ff8c) 0 0/calc(11px + (100% - 22px)*var(--r)) 100% no-repeat,rgba(66,90,70,.56);box-shadow:inset 0 2px 3px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:22px;height:22px;border-radius:50%;border:2px solid #2a761b;background:radial-gradient(circle at 36% 30%,#f6ffe4 0%,#b2f57a 30%,#5cc734 68%,#2f8f1c 100%);box-shadow:0 2px 0 #1f5a13,0 4px 8px rgba(0,0,0,.36)}
+/* 模式卡片：选中的那张用实心亮绿，和未选中的深色卡片拉开差距 */
+#modeList{display:grid;grid-auto-rows:1fr;gap:8px}
+/* 左栏：标题「模式」下面单独一行放白天 / 夜晚。两个大按钮各带自己的天色——白天晒得发亮，夜晚压得很暗；选中的那个加描边和辉光 */
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.topt{display:flex;align-items:stretch;gap:8px}
+.topt span{display:flex;align-items:center;font-size:12px;font-weight:700;opacity:.75;white-space:nowrap}
+#segTime{flex:1;display:flex;gap:8px;min-width:0}
+#segTime button{flex:1;min-width:0;min-height:44px;padding:8px 6px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:14px;border:1.5px solid rgba(255,255,255,.22);font-size:16px;font-weight:900;letter-spacing:1px;white-space:nowrap;transition:filter .14s,box-shadow .14s,transform .08s}
+#segTime button[data-v=day]{color:#5b3200;border-color:rgba(255,238,170,.9);background:radial-gradient(circle at 22% 18%,rgba(255,255,255,.95) 0,rgba(255,255,255,0) 38%),linear-gradient(180deg,#fff4a8 0%,#ffd23f 50%,#ff9d1e 100%);text-shadow:0 1px 0 rgba(255,255,255,.65);box-shadow:0 3px 0 #c26a00,0 6px 14px rgba(255,170,40,.35),inset 0 1px 0 rgba(255,255,255,.85)}
+#segTime button[data-v=night]{color:#b9c2f2;border-color:rgba(120,140,255,.34);background:radial-gradient(1.3px 1.3px at 20% 26%,rgba(255,255,255,.8),transparent),radial-gradient(1.1px 1.1px at 78% 20%,rgba(255,255,255,.6),transparent),radial-gradient(1px 1px at 64% 76%,rgba(255,255,255,.45),transparent),linear-gradient(180deg,#0b1030 0%,#131b4a 52%,#060818 100%);text-shadow:0 1px 2px rgba(0,0,0,.8);box-shadow:0 3px 0 #03040c,0 6px 14px rgba(0,0,0,.5),inset 0 2px 6px rgba(0,0,0,.55)}
+#segTime .sun{position:relative;flex:none;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#fff 0 26%,#fff7b8 52%,#ffc21f 100%);box-shadow:0 0 9px 3px rgba(255,248,200,.95)}
+#segTime .sun:before{content:"";position:absolute;inset:-7px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.92) 0 7deg,transparent 7deg 30deg);-webkit-mask:radial-gradient(circle,transparent 0 32%,#000 40%,transparent 70%);mask:radial-gradient(circle,transparent 0 32%,#000 40%,transparent 70%)}
+#segTime .moon{flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset -6px -2px 0 0 #f3e7a8;filter:drop-shadow(0 0 5px rgba(190,205,255,.6))}
+#segTime button:not(.on){filter:saturate(.72) brightness(.8)}
+#segTime button:hover{filter:brightness(1.1)}
+#segTime button:active{transform:translateY(2px)}
+#segTime button.on[data-v=day]{box-shadow:0 0 0 2.5px #fff,0 0 22px 4px rgba(255,214,90,.9),0 3px 0 #c26a00,inset 0 1px 0 rgba(255,255,255,.85)}
+#segTime button.on[data-v=night]{color:#e2e7ff;box-shadow:0 0 0 2.5px rgba(190,200,255,.95),0 0 20px 3px rgba(80,100,255,.6),0 3px 0 #03040c,inset 0 2px 6px rgba(0,0,0,.55)}
+@media (max-height:800px){#segTime button{min-height:38px;padding:6px;font-size:15px}}
+.mc{position:relative;display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;background:rgba(56,78,58,.42);border:1.5px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);transition:transform .14s,background .14s,border-color .14s,box-shadow .14s}
+.mc:hover{background:rgba(56,78,58,.58);transform:translateX(3px)}
+.mc .mi{flex:none;width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.mc .mx{flex:1;min-width:0}
+.mc b{display:block;font-size:15.5px;font-weight:900;letter-spacing:1.5px}
+.mc .mx span{display:block;font-size:10.4px;line-height:1.35;opacity:.78;margin-top:3px;text-wrap:balance}
+.mc em{display:block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.5px;opacity:.6;margin-top:4px}
+.mc.sel{color:#0b1a07;text-shadow:none;border-color:#e6ffc4;background:linear-gradient(135deg,#c4ff90 0%,#80e24e 55%,#56c434 100%);box-shadow:0 4px 0 #348f20,0 12px 26px rgba(50,160,20,.42),inset 0 1px 0 rgba(255,255,255,.6)}
+.mc.sel .mx span,.mc.sel em{opacity:.8}
+.mc.sel .mi{background:rgba(255,255,255,.42);box-shadow:none}
+/* 职业卡片：整张头像做封面，名字压在底部渐变上，定位标签在左上角；选中的那张按阵营色描边发光 */
+#classGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.cc{position:relative;overflow:hidden;display:block;padding:0;aspect-ratio:4/3.1;border-radius:15px;border:2px solid rgba(255,255,255,.14);background:#18221a;filter:saturate(.9) brightness(.93);transition:transform .14s,border-color .14s,box-shadow .14s,filter .14s}
+.cc .ci{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:38px}
+.cc .ci img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.cc b{position:absolute;left:0;right:0;bottom:0;padding:20px 6px 6px;font-size:14px;font-weight:900;letter-spacing:1px;text-align:center;background:linear-gradient(180deg,transparent,rgba(6,10,7,.88) 80%);text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.cc .cr{position:absolute;left:6px;top:6px;padding:1px 8px 2px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:1px;background:rgba(6,10,7,.62);color:#c9ffa6}
+.cc.zombies .cr{color:#e2d0ff}
+.cc:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.42);filter:none}
+.cc.plants.sel{border-color:var(--g);box-shadow:0 0 0 3px rgba(111,220,74,.3),0 12px 26px rgba(0,0,0,.45);filter:none;transform:translateY(-3px)}
+.cc.zombies.sel{border-color:var(--z);box-shadow:0 0 0 3px rgba(181,140,255,.32),0 12px 26px rgba(0,0,0,.45);filter:none;transform:translateY(-3px)}
+.cc.off{opacity:.3;filter:grayscale(1);cursor:not-allowed}
+.cwrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,17vw,300px);gap:14px}
+.cmain{min-height:0;display:flex;flex-direction:column;gap:12px}
+#classDetail{flex:1;min-height:0;overflow:auto;background:rgba(0,0,0,.16);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px 18px}
+#classDetail h3{margin:0 0 6px;font-size:22px;font-weight:900;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#classDetail h3 .face{flex:none;width:38px;height:38px;border-radius:11px;object-fit:cover}
+#classDetail h3 small{font-size:12px;font-weight:800;letter-spacing:1px;padding:2px 10px 3px;border-radius:99px;background:rgba(111,220,74,.2);color:#c9ffa6}
+#classDetail[data-team=zombies] h3 small{background:rgba(181,140,255,.22);color:#e6d6ff}
+#classDetail p{margin:0 0 10px;font-size:14px;line-height:1.6;opacity:.9}
+#classDetail .bars{gap:8px 18px;margin-bottom:10px;font-size:12.5px;font-weight:700}
+#classDetail .bars div{display:flex;align-items:center;gap:6px}
+#classDetail .bars i{gap:3px}
+#classDetail .bars i s{width:15px;height:8px;border-radius:3px;background:rgba(0,0,0,.42)}
+#classDetail .bars i s.on{background:linear-gradient(180deg,#ffd166,#ff9f1c)}
+#classDetail .sk{grid-template-columns:38px 1fr;gap:8px 10px;font-size:13px;line-height:1.5}
+#classDetail .sk .k{width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;border-radius:11px;background:rgba(255,255,255,.09)}
+#classDetail .sk .k img{border-radius:11px}
+#classDetail .sk b{display:block;font-size:14px;margin:0}
+#classDetail .sk span{display:block;opacity:.82}
+/* 3D 预览：底光跟着阵营色走 */
+.cprev{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:radial-gradient(ellipse at 50% 82%,rgba(111,220,74,.2),rgba(0,0,0,.14) 70%)}
+.cprev[data-team=zombies]{background:radial-gradient(ellipse at 50% 82%,rgba(181,140,255,.24),rgba(0,0,0,.14) 70%)}
+.cprev canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.cprev canvas:active{cursor:grabbing}
+.cprev span{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:11px;opacity:.6;pointer-events:none}
+/* 设置：分段按钮、滑块 */
+.opt{display:flex;flex-direction:column;gap:6px}
+.opt label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:700;opacity:.82}
+.opt label span{font-variant-numeric:tabular-nums;color:#c9ffa6}
+/* 底栏：按键说明靠右，全屏按钮在最右（开始与联机按钮已提到左栏，见 .mcol） */
+.mfoot{display:flex;align-items:center;gap:16px;width:100%;max-width:1720px;margin:0 auto}
+#startBtn{position:relative;overflow:hidden;border:0;padding:16px 50px 16px 58px;line-height:1.4;border-radius:20px;font-size:25px;font-weight:900;letter-spacing:8px;color:#0b1a07;text-shadow:0 1px 0 rgba(255,255,255,.45);background:linear-gradient(180deg,#efffb8 0%,#9ff065 46%,#5ccc36 100%);box-shadow:0 6px 0 #2f7a1b,0 16px 34px rgba(0,0,0,.42),0 0 30px rgba(140,255,90,.4),inset 0 2px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.1);transition:transform .1s,filter .1s}
+#startBtn:hover{filter:brightness(1.08);transform:translateY(-2px)}
+#startBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #2f7a1b,0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 rgba(255,255,255,.4)}
+#startBtn:after{content:"";position:absolute;top:-60%;left:-40%;width:36%;height:220%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);transform:rotate(18deg);animation:shine 3.2s ease-in-out infinite}
+/* 联机对战：与开始按钮同款的立体按钮，天蓝色，和绿色的「开始战斗」区分开；放在左栏、开始按钮下面。
+   大小和「开始战斗」完全一样（字号、行高、圆角、立体厚度都相同）；宽度由 main.js 量「开始战斗」的实际宽度后套上，
+   所以左右内边距留得很小，文字靠 text-align:center 居中 */
+#netBtn{position:relative;overflow:hidden;flex:none;align-self:flex-start;justify-self:start;max-width:100%;border:0;padding:16px 0 16px 8px;line-height:1.4;text-align:center;border-radius:20px;font-size:25px;font-weight:900;letter-spacing:8px;color:#06121f;text-shadow:0 1px 0 rgba(255,255,255,.45);background:linear-gradient(180deg,#dff8ff 0%,#86dcff 46%,#2fa8ee 100%);box-shadow:0 6px 0 #15659c,0 16px 34px rgba(0,0,0,.42),0 0 30px rgba(90,200,255,.45),inset 0 2px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.1);transition:transform .1s,filter .1s}
+#netBtn:hover{filter:brightness(1.08);transform:translateY(-2px)}
+#netBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #15659c,0 6px 14px rgba(0,0,0,.42),inset 0 2px 0 rgba(255,255,255,.4)}
+@keyframes shine{0%{left:-40%}55%,100%{left:130%}}
+.ghost{border:1.5px solid rgba(255,255,255,.36);background:linear-gradient(180deg,rgba(78,106,84,.56),rgba(58,82,64,.52));backdrop-filter:blur(8px);padding:13px 18px;border-radius:16px;font-size:14px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .08s,filter .12s,box-shadow .08s}
+.ghost:hover{filter:brightness(1.25)}
+.ghost:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.25)}
+.keys{margin-left:auto;display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.9;padding:9px 16px;border-radius:16px;background:rgba(8,14,9,.34);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.keys kbd{display:inline-block;min-width:20px;text-align:center;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.16);border-bottom:2px solid rgba(0,0,0,.35);font:inherit;font-weight:800;margin:0 1px}
+/* 设置项：标签与控件同一行。12 个设置项按「标签在上」排布时，1080p 及以上的窗口也放不进右栏（会出现内部滚动条）；右栏相应加宽，四档按钮才放得下 */
+#menu .opt{flex-direction:row;align-items:center;gap:10px}#menu .opt label{flex:0 0 96px;white-space:nowrap}#menu .opt .seg,#menu .opt input[type=range]{flex:1;min-width:0}.mgrid{grid-template-columns:clamp(236px,20vw,286px) minmax(0,1fr) clamp(300px,25vw,330px)}.mgrid section.ssec{gap:8px}
+/* 窗口高度 900px 以下：设置栏再收紧一档（行距小一点、按钮矮一点、收起备注），12 个设置项才放得下 */
+@media (max-height:899px){.mgrid section.ssec{gap:5px}.opt .seg button{padding:5px 0}#menu .opt:last-child{display:none}}
+/* 矮窗口（720p 一类）：收紧间距，保证三栏都不出现内部滚动条。左栏现在有「开始战斗」「联机对战」两个按钮，按钮与模式卡片再各收紧一档 */
+@media (max-height:800px){.mgrid section{padding:14px 16px;gap:6px}#modeList{gap:6px}.mgrid section.msec{padding:10px 14px;gap:6px}.mgrid section.ssec{gap:5px}.mc{padding:6px 10px}.mc .mi{width:36px;height:36px;font-size:20px}.opt{gap:3px}.opt label{font-size:12px}.opt .seg{padding:2px}.opt .seg button{padding:3px 0}.opt input[type=range]{height:20px}.cc .cr{display:none}#menu .opt:last-child{display:none}.keys{line-height:1.7;padding:7px 14px}.mcol{gap:10px}#startBtn{padding:12px 44px 12px 50px;font-size:21px}#netBtn{padding:12px 0 12px 8px;font-size:21px}}
+/* 窄的矮窗口（1280×720 一类）：模式说明换成三行后左栏放不下，收起模式卡片最下面那行时长备注 */
+@media (min-height:701px) and (max-height:800px) and (max-width:1300px){.mc em{display:none}}
+/* 更矮的窗口（1366×768 一类）：模式说明与设置备注收起，保证三栏都不出现滚动条 */
+@media (max-height:700px){#menu{padding:16px 26px 14px;gap:10px}.logo-main{font-size:44px}.mgrid section{padding:10px 14px}.mgrid section.msec{padding:10px 14px}.mc .mx span{display:none}.mc em{margin-top:2px}.mgrid section.ssec{gap:4px}.opt input[type=range]{height:16px}}
+/* 窄屏：三栏改成上下排布，整页滚动（面板不再内部滚动，网格行才会按内容撑开） */
+@media (max-width:1100px){.mgrid{flex:none;grid-template-columns:1fr;max-height:none;align-items:stretch}.mgrid section{max-height:none;overflow:visible}.cwrap{grid-template-columns:1fr}.cprev{min-height:300px;height:300px}.logo-main{font-size:52px}.mfoot{flex-wrap:wrap}.keys{margin-left:0}}
+/* 窄屏：两个按钮回到整页最后（模式 → 职业 → 设置 → 开始 → 联机），底栏只剩按键说明和全屏 */
+@media (max-width:1100px){.mcol{display:contents}#startBtn{order:9}#netBtn{order:10}}
+/* ================= 覆盖层 ================= */
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,10,7,.62);backdrop-filter:blur(4px)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 34px;min-width:380px;max-height:calc(100vh - 24px);overflow:auto;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel h2{margin:0 0 6px;font-size:36px;font-weight:900;letter-spacing:4px}
+.panel h2.win{color:var(--g)}.panel h2.lose{color:#ff6a5a}.panel h2.draw{color:var(--o)}
+.panel .row{display:flex;align-items:center;gap:12px;margin:12px 0;text-align:left}
+.panel .row label{width:84px;font-size:13px;opacity:.8}
+.panel .row .seg{flex:1}
+.btns{display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.btns button{border:1.5px solid rgba(255,255,255,.3);padding:11px 24px;border-radius:14px;font-size:15px;font-weight:800;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.13));box-shadow:0 3px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26);transition:transform .08s,filter .12s,box-shadow .08s}
+.btns button:hover{filter:brightness(1.2)}
+.btns button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26)}
+.btns button.pri{border-color:#dcffb6;color:#0b1a07;text-shadow:0 1px 0 rgba(255,255,255,.4);background:linear-gradient(180deg,#d0ff9c 0%,#8be856 50%,#5ccc36 100%);box-shadow:0 3px 0 #2f7a1b,0 8px 18px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.6)}
+.btns button.pri:active{transform:translateY(2px);box-shadow:0 1px 0 #2f7a1b,0 3px 8px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.6)}
+#endSub{font-size:14px;opacity:.85;margin-bottom:12px}
+.stats{display:inline-flex;margin:12px 0 8px;padding:10px 6px;border-radius:18px}
+.stats::before{inset:4px;border-radius:14px}
+.stats div{min-width:86px;padding:4px 14px;font-size:12px;font-weight:700;line-height:1.2}
+.stats div+div{border-left:1px solid rgba(255,255,255,.1)}
+.stats i{display:block;font-style:normal;font-size:20px;line-height:1;margin-bottom:4px}
+.stats b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+#endSb{margin-top:12px;display:flex;gap:14px;justify-content:center}
+#endSb .sb{min-width:250px}
+#endSb .sb table{font-size:12.5px}
+#endSb .sbdev{gap:14px;padding:16px}
+#endSb .sb td.ic .fp{width:22px;height:22px;font-size:13px}
+/* ================= 联机面板 ================= */
+/* 第一页只填昵称与房间码（窄面板）；进了房间加宽，放得下左右两栏 */
+#net .panel{width:460px;max-width:calc(100vw - 24px);text-align:left}
+#net.room .panel{width:760px}
+#net h2{text-align:center}
+#net .row label{width:64px}
+#net button:disabled{opacity:.5;cursor:default;pointer-events:none}
+/* 房间设置：模式 / 队伍人数 / 电脑难度，房主能改，客人只读 */
+.netcfg{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px;margin:10px 0 2px}
+.netcfg .seg button{padding:6px 0;font-size:13px}
+#netHint{min-height:20px;margin:8px 0 2px;text-align:center;font-size:13px;font-weight:700;opacity:.85}
+#netHint.bad{color:#ff9a8a;opacity:1}
+/* 阵营：植物在左、僵尸在右。每栏上面是这一方的人（玩家带头像，自己高亮，空位是电脑），下面是本阵营的角色卡片——点哪张卡片就是选哪个阵营、哪个出生角色 */
+.netteams{display:flex;gap:12px;margin:10px 0 2px}
+.nt{flex:1;min-width:0;padding:10px 10px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:2px solid transparent;transition:border-color .12s,opacity .12s,background .12s}
+.nt h3{margin:0 0 8px;font-size:15px;font-weight:900;text-align:center;letter-spacing:2px}
+.nt.plants h3{color:var(--g)}.nt.zombies h3{color:var(--z)}
+.nt.plants.sel{border-color:var(--g);background:rgba(111,220,74,.12)}
+.nt.zombies.sel{border-color:var(--z);background:rgba(181,140,255,.12)}
+.netteams.has .nt:not(.sel){opacity:.5}
+.ntl{display:flex;gap:6px}
+.nk{flex:1;min-width:0;padding:7px 0 5px;border-radius:12px;background:rgba(255,255,255,.1);border:2px solid transparent;color:inherit;font:inherit;text-align:center;cursor:pointer;transition:background .12s,transform .12s}
+.nk:hover{background:rgba(255,255,255,.22);transform:translateY(-2px)}
+.nk.cur{border-color:#fff;background:rgba(255,255,255,.24)}
+.nk.off{opacity:.35;cursor:default;pointer-events:none}
+.nk span{display:block;font-size:24px;line-height:1.2}
+.nk span img{display:block;width:30px;height:30px;margin:0 auto;border-radius:50%;object-fit:cover}
+.nk b{display:block;font-size:12px;white-space:nowrap}
+.nk em{display:block;font-style:normal;font-size:10.5px;opacity:.85;margin-top:1px;white-space:nowrap}
+.nt ul{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;max-height:232px;overflow:auto}
+.nt li{display:flex;align-items:center;gap:8px;padding:4px 9px 4px 5px;border-radius:10px;background:rgba(255,255,255,.08);font-size:13.5px}
+.nt li b{flex:1;min-width:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt li em{flex:none;font-style:normal;font-size:12px;opacity:.75;white-space:nowrap}
+.nt li .f{flex:none;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:15px;overflow:hidden}
+.nt li .f img{display:block;width:100%;height:100%;object-fit:cover}
+.nt li.me{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.nt li.bot{opacity:.6}
+.nt li.note{justify-content:center;padding:8px 6px;font-size:12.5px;opacity:.75;background:transparent}
+#net input,#net select{flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.28);background:rgba(8,14,9,.55);color:#f2f5ee;font:inherit;font-size:15px;font-weight:700;outline:none;-webkit-user-select:text;user-select:text}
+#net input:focus,#net select:focus{border-color:var(--g)}
+#net input::placeholder{color:rgba(242,245,238,.45);font-weight:600}
+#netCode{text-transform:uppercase;letter-spacing:3px}
+.netnote{margin:12px 0 0;font-size:12.5px;line-height:1.6;opacity:.75}
+/* 局域网联机提示：紧跟在说明文字下面，蓝字和联机按钮呼应 */
+.lannote{margin-top:6px;opacity:.9}
+.lannote b{color:#9fe0ff}
+.netcode{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 2px;font-size:14px;font-weight:700;opacity:.92}
+.netcode b{font-size:30px;font-weight:900;letter-spacing:8px;color:#e4ff9c;-webkit-user-select:text;user-select:text}
+#netLink{margin:2px 0 0;text-align:center;font-size:12.5px;font-weight:700;opacity:.8}
+#netLink:empty{display:none}
+#netMsg{min-height:20px;margin-top:12px;text-align:center;font-size:13.5px;font-weight:700;color:#d0ff9c}
+#netMsg.bad{color:#ff9a8a}
+#netWait{align-self:center;font-size:14px;font-weight:800;opacity:.85}
+#net .btns{margin-top:14px}
+/* ================= 截图模式 ================= */
+.shot-entry{display:flex;align-items:center;gap:14px;width:100%;margin:10px 0 2px;padding:11px 18px;border-radius:16px;border:2px solid #ffd76a;text-align:left;background:linear-gradient(180deg,rgba(255,214,102,.4),rgba(255,170,40,.24));box-shadow:0 3px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.36);transition:transform .08s,filter .12s,box-shadow .08s}
+.shot-entry:hover{filter:brightness(1.2)}
+.shot-entry:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.36)}
+.shot-entry .si{font-size:32px;line-height:1}
+.shot-entry b{display:block;font-size:20px;font-weight:900;letter-spacing:3px;color:#fff3c4}
+.shot-entry small{display:block;margin-top:2px;font-size:12.5px;letter-spacing:1px;opacity:.9}
+#shotbar{position:fixed;left:14px;right:14px;top:14px;margin:0 auto;width:fit-content;z-index:8;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;max-width:calc(100vw - 28px);padding:9px 12px 9px 18px;border-radius:18px;background:rgba(8,14,9,.74);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px}
+#shotbar .sb-title{font-size:15px;font-weight:900;letter-spacing:2px;color:#ffe9a8;white-space:nowrap}
+#shotbar .sb-keys{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;white-space:nowrap}
+#shotbar kbd{display:inline-block;min-width:20px;margin-right:3px;padding:0 6px;text-align:center;border-radius:6px;background:rgba(255,255,255,.16);border-bottom:2px solid rgba(0,0,0,.35);font:inherit;font-weight:800}
+#shotbar .sb-btns{display:flex;gap:8px}
+#shotbar .sb-btns button{border:1.5px solid rgba(255,255,255,.3);padding:7px 16px;border-radius:12px;font-size:14px;font-weight:800;white-space:nowrap;background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.13));box-shadow:0 3px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26)}
+#shotbar .sb-btns button:hover{filter:brightness(1.2)}
+#shotbar .sb-btns button:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.26)}
+#shotbar .sb-btns button.pri{border-color:#dcffb6;color:#0b1a07;text-shadow:0 1px 0 rgba(255,255,255,.4);background:linear-gradient(180deg,#d0ff9c 0%,#8be856 50%,#5ccc36 100%);box-shadow:0 3px 0 #2f7a1b,inset 0 1px 0 rgba(255,255,255,.6)}
+#shotbar.saving #shotSave{opacity:.55;pointer-events:none}
+#shotbar .sb-dof{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#shotbar .sb-dof input[type=range]{width:108px}
+#shotbar .sb-dof input[type=range]:focus-visible{outline:2px solid #dcffb6;outline-offset:3px;border-radius:99px}
+#shotbar .sb-dofv{min-width:38px;font-weight:800;color:#d0ff9c}
+#shotbar .sb-switch{position:relative;display:inline-flex;align-items:center;gap:7px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none}
+#shotbar .sb-switch input{position:absolute;opacity:0;width:0;height:0;margin:0}
+#shotbar .sb-switch i{position:relative;flex:none;width:38px;height:22px;border-radius:99px;background:rgba(66,90,70,.72);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 2px 3px rgba(0,0,0,.3);transition:background .15s}
+#shotbar .sb-switch i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#e9f2e4;box-shadow:0 2px 4px rgba(0,0,0,.4);transition:transform .15s}
+#shotbar .sb-switch input:checked+i{background:linear-gradient(180deg,#8be856,#4cc23a);border-color:#dcffb6}
+#shotbar .sb-switch input:checked+i::after{transform:translateX(16px)}
+#shotbar .sb-switch input:focus-visible+i{outline:2px solid #dcffb6;outline-offset:2px}
+#shotbar .sb-dof.off input[type=range]{opacity:.4;pointer-events:none}
+#shotbar .sb-dof.off .sb-dofv{opacity:.6}
+#shotMsg{position:fixed;left:26px;right:26px;bottom:26px;margin:0 auto;width:fit-content;z-index:8;max-width:calc(100vw - 52px);padding:8px 18px;border-radius:99px;background:rgba(8,14,9,.8);border:1px solid rgba(255,255,255,.2);font-size:14px;font-weight:800;color:#d0ff9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#shotMsg.bad{color:#ff9a8a}
+#shotMsg:empty{display:none}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0c130e;z-index:9;overflow:hidden}
+#loading:before{content:"";position:absolute;inset:0;background:var(--menu-bg) center/cover no-repeat}
+#loading:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(6,12,8,.3),rgba(6,12,8,.86))}
+#loading>*{position:relative;z-index:1}
+.ld-title{font-size:58px;font-weight:900;letter-spacing:12px;background:linear-gradient(180deg,#fffbd6 0%,#e2ff8f 34%,#7fe04c 66%,#3fae2c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #1e4d12) drop-shadow(0 12px 22px rgba(0,0,0,.6))}
+.ld-bar{width:280px;height:6px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.ld-bar i{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#6fdc4a,#e4ff9c);transition:width .15s linear}
+.ld-row{width:280px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;text-shadow:0 1px 3px rgba(0,0,0,.75),0 0 10px rgba(0,0,0,.45)}
+.ld-txt{font-size:15px;font-weight:800;letter-spacing:3px;opacity:.9;white-space:nowrap}
+.ld-pct{font-size:15px;font-weight:800;opacity:.9;font-variant-numeric:tabular-nums}
+.ld-hint{display:none;font-size:13px;font-weight:700;letter-spacing:2px;opacity:.85;padding:6px 16px;border-radius:99px;background:rgba(0,0,0,.5)}
+.ld-hint.show{display:block}
+@media (max-width:1100px){.mgrid{grid-template-columns:1fr}.mgrid section{max-height:none}#menu{overflow:auto}.logo-main{font-size:54px}.cwrap{grid-template-columns:1fr}.cprev{min-height:280px}}
+/* ================= 观战模式（阵亡后按 V，或点阵亡面板上的「观战」） ================= */
+#hud.spec #pick,#hud.spec #dmgrecap,#hud.spec #vitals,#hud.spec #weapon,#hud.spec #abilities,#hud.spec #wing,#hud.spec #status,#hud.spec #crosshair,#hud.spec #hitmarker,#hud.spec #killpop,#hud.spec #lockhint{display:none!important}
+/* 隐藏全部界面：单击画面再叫回来（隐藏时鼠标是锁定的，移动鼠标直接转视角） */
+body.noui #hud,body.noui #spec{opacity:0;pointer-events:none}
+body.noui #hud *,body.noui #spec *{pointer-events:none!important}
+#spec{position:fixed;inset:0;pointer-events:none;transition:opacity .18s}
+.sp-side{position:absolute;top:max(196px,calc(50% - 150px));width:208px;display:flex;flex-direction:column;gap:6px}
+.sp-side.plants{left:12px}.sp-side.zombies{right:12px}
+.sp-side h4{margin:0 2px 1px;font-size:13px;font-weight:900;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.sp-side.plants h4{color:var(--g)}.sp-side.zombies h4{color:var(--z);text-align:right}
+.sp-row{position:relative;overflow:hidden;pointer-events:auto;display:flex;align-items:center;gap:8px;padding:6px 10px 8px 7px;border-radius:13px;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:background .12s,border-color .12s,transform .12s}
+.sp-row:hover{background:rgba(40,58,44,.94);border-color:rgba(255,255,255,.42)}
+.sp-side.plants .sp-row:hover{transform:translateX(2px)}.sp-side.zombies .sp-row:hover{transform:translateX(-2px)}
+.sp-row.cur{border-color:#fff;background:rgba(18,28,21,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+.sp-row.dead{opacity:.45;cursor:default;filter:grayscale(.85)}
+.sp-row.dead:hover{background:var(--panel);border-color:var(--line);transform:none}
+.sp-row .fp{width:30px;height:30px;font-size:17px}
+.sp-n{flex:1;min-width:0;line-height:1.2}
+.sp-n b{display:block;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-n small{display:block;font-size:10.5px;font-weight:700;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-hp{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.1)}
+.sp-hp i{display:block;height:100%;width:0;background:var(--g);transition:width .2s}
+.sp-side.zombies .sp-hp i{background:var(--z)}
+.sp-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+.sp-top{padding:5px 16px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:800;white-space:nowrap}
+.sp-btns{display:flex;gap:8px;pointer-events:auto}
+.sp-btns button{padding:8px 16px;border-radius:99px;border:1px solid rgba(255,255,255,.36);background:var(--panel);font-size:14px;font-weight:800;white-space:nowrap;transition:background .12s,transform .12s}
+.sp-btns button:hover{background:rgba(40,58,44,.95);transform:translateY(-1px)}
+.sp-btns button.on{border-color:#fff;background:rgba(255,255,255,.22)}
+.sp-tip{font-size:12px;font-weight:700;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8);white-space:nowrap}
+#spec kbd,#specBtn kbd{font:inherit;font-size:11px;font-weight:900;padding:1px 6px;margin-left:6px;border-radius:6px;background:rgba(255,255,255,.9);color:#0c130e;text-shadow:none}
+/* 「观战」按钮放在职业卡片上面：悬停卡片展开详情时面板只会往下长，按钮不会在鼠标底下跳走 */
+#pick .pickBtns{display:flex;justify-content:center;margin-top:10px}
+#specBtn{padding:7px 18px;border-radius:99px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);font-size:14px;font-weight:800;text-shadow:0 1px 3px rgba(0,0,0,.8);transition:background .12s,transform .12s}
+#specBtn:hover{background:rgba(255,255,255,.28);transform:translateY(-1px)}
+@media (max-width:900px){.sp-tip{display:none}}
+</style>
+</head>
+<body>
+<div id="loading"><div class="ld-title">花园战争</div><div class="ld-bar"><i></i></div><div class="ld-row"><span class="ld-txt">正在读取游戏…</span><span class="ld-pct">0%</span></div><div class="ld-hint" id="ldHint">点击任意处开启音乐</div></div>
+<audio id="bgm" loop preload="auto" autoplay src="/*__BGM__*/"></audio>
+<script>
+/* 背景音乐：<audio> 元素写在大脚本之前，页面一打开就尝试播放（浏览器允许自动播放时立刻有声）。
+   被自动播放策略拦下时，在加载页提示「点击任意处开启音乐」，第一次点击 / 按键 / 触摸就开始。 */
+(function () {
+  var el = document.getElementById('bgm'), hint = document.getElementById('ldHint'), KEY = /*__SETTINGS_KEY__*/;
+  var v = 0.5;
+  try { var s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (typeof s.music === 'number') v = Math.min(0.85, s.music * 1.26) * (typeof s.volume === 'number' ? s.volume : 0.7); } catch (e) {}
+  el.volume = Math.max(0, Math.min(1, v));
+  var types = ['pointerdown', 'keydown', 'touchend'];
+  function off() { types.forEach(function (t) { window.removeEventListener(t, unlock, true); }); if (hint) hint.classList.remove('show'); }
+  function unlock() { var p = el.play(); if (p && p.then) p.then(off).catch(function () {}); }
+  types.forEach(function (t) { window.addEventListener(t, unlock, true); });
+  el.addEventListener('playing', off);
+  var p = el.play();
+  if (p && p.catch) p.catch(function () { if (hint && !el.error) hint.classList.add('show'); });
+})();
+</script>
+<div id="game"></div>
+
+<div id="hud" class="hidden">
+  <div id="fxlayer"></div>
+  <div id="vignette"></div><div id="lowhp"></div><div id="blind"></div><div id="scope"></div>
+  <div id="dmgdir"></div>
+  <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="circ"></i><i class="cdring"></i><i class="cdw"></i><i class="dot"></i><svg id="xring" viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="24"/><circle class="fg" id="xringfg" cx="30" cy="30" r="24"/></svg><div id="xhint"></div></div>
+  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div id="top">
+    <div class="team plants" id="topP"><img id="logoP" class="tlogo" alt=""><span class="tname">植物</span><span class="tscore" id="scoreP">0</span></div>
+    <div class="mid"><div id="timer">0:00</div><div id="modeName"></div></div>
+    <div class="team zombies" id="topZ"><span class="tscore" id="scoreZ">0</span><span class="tname">僵尸</span><img id="logoZ" class="tlogo" alt=""></div>
+  </div>
+  <div id="objinfo"></div>
+  <div id="capbar" class="hidden"></div>
+  <div id="treebar" class="hidden"><div id="treefill"></div></div>
+  <div id="bossbar" class="hidden"><div id="bossfill"></div><div id="bossname"></div></div>
+  <div id="killfeed"></div>
+  <div id="minimap"><canvas id="mm" width="184" height="136"></canvas></div>
+  <div id="netStat"></div>
+  <div id="announce"><div id="annMain"></div><div id="annSub"></div></div>
+  <div id="killpop"></div>
+  <div id="status"></div>
+  <div id="vitals">
+    <div id="clsIcon"></div>
+    <div>
+      <div id="clsName"></div>
+      <div class="vrow"><span class="vico"><img id="hpHeart" alt=""></span><div class="hpbar"><div id="hpghost"></div><div id="hpfill"></div></div><span id="hpv">100</span></div>
+      <div class="vrow"><span class="vico"><img id="hpShield" alt=""></span><div class="shbar"><div id="shfill"></div></div><span id="shv">0</span></div>
+    </div>
+  </div>
+  <div id="weapon"><img id="wicon" alt=""><div class="wt"><div id="wname"></div><div id="ammo"><b id="ammoNow">0</b><span id="ammoMax">/0</span></div><div id="reloadbar"><i></i></div></div></div>
+  <div id="wing" class="hidden"><span>🪽 飞翼之力</span><div class="bar"><i id="wingfill"></i></div></div>
+  <div id="abilities"></div>
+  <div id="pick" class="hidden"><div id="pickTitle"></div><div id="pickSub"></div><div id="pickJoin"><span class="key">空格键</span>立即加入战场<small id="pickAuto"></small></div><div class="pickBtns"><button id="specBtn">🎥 观战<kbd>V</kbd></button></div><div id="pickList"></div><div id="pickDetail"></div><div class="tip" id="pickTip"></div></div>
+  <div id="dmgrecap" class="hidden"></div>
+  <div id="lockhint" class="hidden">点击画面以锁定鼠标</div>
+  <div id="scoreboard" class="hidden"></div>
+</div>
+
+<div id="spec" class="hidden">
+  <div class="sp-side plants" id="specP"><h4>植物</h4></div>
+  <div class="sp-side zombies" id="specZ"><h4>僵尸</h4></div>
+  <div class="sp-bar">
+    <div class="sp-top" id="specTop"></div>
+    <div class="sp-btns"><button id="specFree">自由视角</button><button id="specHide">隐藏界面<kbd>H</kbd></button><button id="specExit">退出观战<kbd>V</kbd></button></div>
+    <div class="sp-tip" id="specTip"></div>
+  </div>
+</div>
+
+<div id="menu">
+  <div id="menuBg"></div><div id="menuScrim"></div>
+  <div class="mtitle">
+    <div class="logo">
+      <div class="logo-top"><span class="plants">植物</span><span class="vs">大战</span><span class="zombies">僵尸</span></div>
+      <div class="logo-main">花园战争</div>
+      <div class="logo-sub"><i></i>GARDEN WARFARE<i></i></div>
+    </div>
+    <div class="tag"><span>3D 团队射击 · 植物 vs 僵尸 · 同人二创</span><b>created by Minimax M4</b></div>
+  </div>
+  <div class="mgrid">
+    <section class="msec"><div class="mhead"><h2>模式</h2></div><div class="topt"><span>时间</span><div id="segTime"><button data-v="day"><i class="sun"></i>白天</button><button data-v="night"><i class="moon"></i>夜晚</button></div></div><div id="modeList"></div></section>
+    <section class="csec"><h2>选择职业</h2><div class="cwrap"><div class="cmain"><div id="classGrid"></div><div id="classDetail"></div></div><div class="cprev" id="clsPrev"><canvas id="clsPreview"></canvas><span>拖动可旋转</span></div></div></section>
+    <section class="ssec">
+      <h2>设置</h2>
+      <div class="opt"><label>难度</label><div class="seg" id="segDiff"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div></div>
+      <div class="opt"><label>队伍人数</label><div class="seg" id="segSize"><button data-v="3">3 v 3</button><button data-v="5">5 v 5</button><button data-v="7">7 v 7</button></div></div>
+      <div class="opt"><label>大招充能速度</label><div class="seg" id="segUlt"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="4">x4</button></div></div>
+      <div class="opt"><label>人物生命倍率</label><div class="seg" id="segHp"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="4">x4</button></div></div>
+      <div class="opt"><label>画质</label><div class="seg" id="segQuality"><button data-v="low">低</button><button data-v="medium">中</button><button data-v="high">高</button><button data-v="ultra">超高</button></div></div>
+      <div class="opt"><label>分辨率</label><div class="seg" id="segRes"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div></div>
+      <div class="opt"><label>自适应分辨率</label><div class="seg" id="segAdapt"><button data-v="0">关</button><button data-v="1">开</button></div></div>
+      <div class="opt"><label>抗锯齿</label><div class="seg" id="segMsaa"><button data-v="0">关</button><button data-v="2">2×</button><button data-v="4">4×</button></div></div>
+      <div class="opt"><label>音量 <span id="volV"></span></label><input type="range" id="vol" min="0" max="1" step="0.05"></div>
+      <div class="opt"><label>音乐 <span id="musV"></span></label><input type="range" id="mus" min="0" max="1" step="0.01"></div>
+      <div class="opt"><label>鼠标灵敏度 <span id="sensV"></span></label><input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
+      <div class="opt" style="margin-top:auto;font-size:11.5px;opacity:.7;line-height:1.6">模型、特效与音效均由程序实时生成；贴图与背景音乐已内嵌在文件中，无需联网加载。</div>
+    </section>
+    <!-- 「开始战斗」「联机对战」放在左栏、模式面板下面：main.js 启动时把它们和模式面板包进 .mcol -->
+    <button id="startBtn">开始战斗</button>
+    <button id="netBtn">🌐 联机对战</button>
+  </div>
+  <div class="mfoot">
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 · <kbd>鼠标</kbd> 瞄准 · <kbd>左键</kbd> 射击 · <kbd>右键</kbd> 精确瞄准 · <kbd>空格</kbd> 跳跃</div>
+      <div><kbd>Shift</kbd> <kbd>E</kbd> 技能 · <kbd>Q</kbd> 终极技能 · <kbd>R</kbd> 换弹 · <kbd>H</kbd> 更换职业 · <kbd>Tab</kbd> 计分板 · <kbd>Esc</kbd> 暂停 · <kbd>M</kbd> 音乐开关</div>
+    </div>
+    <button id="fsBtn" class="ghost">⛶ 全屏</button>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2 id="pauseTitle">已暂停</h2>
+    <button id="shotBtn" class="shot-entry"><span class="si">📷</span><span><b>截图模式</b><small>自由变换视角 · 保存当前画面为图片</small></span></button>
+    <div class="row"><label>鼠标灵敏度</label><input type="range" id="pSens" min="0.3" max="2.5" step="0.05"><span id="pSensV"></span></div>
+    <div class="row"><label>音量</label><input type="range" id="pVol" min="0" max="1" step="0.05"><span id="pVolV"></span></div>
+    <div class="row"><label>音乐</label><input type="range" id="pMus" min="0" max="1" step="0.01"><span id="pMusV"></span></div>
+    <div class="row"><label>画质</label><div class="seg" id="pQuality"><button data-v="low">低</button><button data-v="medium">中</button><button data-v="high">高</button><button data-v="ultra">超高</button></div></div>
+    <div class="row"><label>分辨率</label><div class="seg" id="pRes"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div></div>
+    <div class="row"><label>自适应分辨率</label><div class="seg" id="pAdapt"><button data-v="0">关</button><button data-v="1">开</button></div></div>
+    <div class="row"><label>抗锯齿</label><div class="seg" id="pMsaa"><button data-v="0">关</button><button data-v="2">2×</button><button data-v="4">4×</button></div></div>
+    <div class="btns"><button class="pri" id="resumeBtn">继续战斗</button><button id="restartBtn">重新开始</button><button id="quitBtn">返回主菜单</button></div>
+  </div>
+</div>
+
+<div id="shotbar" class="hidden">
+  <span class="sb-title">📷 截图模式</span>
+  <span class="sb-keys"><span><kbd>按住鼠标拖动</kbd>转视角</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移动</span><span><kbd>空格</kbd><kbd>C</kbd>升降</span><span><kbd>Shift</kbd>加速</span><span><kbd>R</kbd>重置</span></span>
+  <span class="sb-dof" id="shotDofWrap">
+    <label class="sb-switch" title="地图外区域的景深模糊"><input type="checkbox" id="shotDof" checked><i></i>景深</label>
+    <input type="range" id="shotDofK" min="0" max="1" step="0.05" value="0.35" aria-label="景深强度">
+    <span class="sb-dofv" id="shotDofV">35%</span>
+  </span>
+  <span class="sb-btns"><button class="pri" id="shotSave">保存图片</button><button id="shotReset">重置视角</button><button id="shotBack">返回</button></span>
+</div>
+<div id="shotMsg"></div>
+
+<div id="end" class="overlay hidden">
+  <div class="panel">
+    <h2 id="endTitle">胜利</h2>
+    <div id="endSub"></div>
+    <div id="endStats"></div>
+    <div id="endSb"></div>
+    <div class="btns"><button class="pri" id="againBtn">再来一局</button><button id="menuBtn">返回主菜单</button></div>
+  </div>
+</div>
+
+<div id="net" class="overlay hidden">
+  <div class="panel">
+    <h2>联机对战</h2>
+    <div id="netSetup">
+      <div class="row"><label>昵称</label><input id="netName" maxlength="12" placeholder="请先输入昵称" autocomplete="off" spellcheck="false"></div>
+      <div class="row"><label>房间码</label><input id="netCode" maxlength="4" placeholder="加入时填写" autocomplete="off" spellcheck="false"></div>
+      <div class="btns"><button class="pri" id="netCreate">创建房间</button><button id="netJoin">加入房间</button></div>
+      <p class="netnote">填好昵称后创建房间，或填上同伴给的 4 位房间码加入。进房间后选择阵营和出生角色；人数不够的位置由电脑补齐。</p>
+      <!-- 局域网联机的提示：两台设备在同一局域网时 WebRTC 用本机地址直连（见 src/p2p.js）；握手仍要连公共信令服务器，所以两台都要能上网 -->
+      <p class="netnote lannote"><b>局域网联机：</b>两台设备连同一个 Wi-Fi 时，对局数据在局域网内直连，延迟更低、连接更稳；两台设备都要能上网。</p>
+    </div>
+    <div id="netRoom" class="hidden">
+      <div class="netcode">房间码<b id="netCodeShow"></b></div>
+      <div id="netLink"></div>
+      <div class="netcfg">
+        <div class="opt"><label>模式</label><div class="seg" id="netMode"><button data-v="tdm">团队死斗</button><button data-v="conquest">据点争夺</button><button data-v="garden">花园保卫</button></div></div>
+        <div class="opt"><label>队伍人数</label><div class="seg" id="netSize"><button data-v="3">3 v 3</button><button data-v="5">5 v 5</button><button data-v="7">7 v 7</button></div></div>
+        <div class="opt"><label>电脑难度</label><div class="seg" id="netDiff"><button data-v="easy">简单</button><button data-v="normal">普通</button><button data-v="hard">困难</button></div></div>
+      </div>
+      <div id="netHint"></div>
+      <div class="netteams" id="netTeams">
+        <div class="nt plants" data-team="plants"><h3>植物阵营</h3><ul id="netListP"></ul><div class="ntl"></div></div>
+        <div class="nt zombies" data-team="zombies"><h3>僵尸阵营</h3><ul id="netListZ"></ul><div class="ntl"></div></div>
+      </div>
+      <div class="btns"><button class="pri" id="netGo">开始战斗</button><span id="netWait">等待房主开始…</span><button id="netLeave">离开房间</button></div>
+    </div>
+    <div id="netMsg"></div>
+    <div class="btns"><button id="netBack">返回</button></div>
+  </div>
+</div>
+
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>
